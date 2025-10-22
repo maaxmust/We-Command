@@ -2,9 +2,15 @@ const express = require('express');
 const axios = require('axios');
 const router = express.Router();
 
-const apiKey = '9f2a7dab0d2248f89aa23315252802'; // Dein Key direkt hier
+const apiKey = '9f2a7dab0d2248f89aa23315252802'; // Dein API-Key
 
-// Funktion für passende Wetter-Emojis
+// 🏙️ Stadtname formatieren (ersten Buchstaben groß)
+function capitalizeCityName(city) {
+    if (!city || typeof city !== 'string') return city;
+    return city.charAt(0).toUpperCase() + city.slice(1);
+}
+
+// 🌦️ Funktion für passende Wetter-Emojis
 function getWeatherEmoji(description) {
     const text = description.toLowerCase();
     if (text.includes('klar') || text.includes('sonnig')) return '☀️ Klarer Himmel';
@@ -26,16 +32,18 @@ function getWeatherEmoji(description) {
     return '🌈 Unbekanntes Wetter';
 }
 
-// Wetter-Route
+// 🌍 Wetter-Route
 router.get('/weather/:city', async (req, res) => {
-    const city = encodeURIComponent(req.params.city); // Umlaute/Sonderzeichen sichern
+    let city = req.params.city.trim();
+    const displayCity = capitalizeCityName(city);
+    const encodedCity = encodeURIComponent(city);
 
     try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 5000);
 
         const response = await axios.get(
-            `http://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${city}&lang=de`,
+            `http://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${encodedCity}&lang=de`,
             { signal: controller.signal }
         );
 
@@ -43,14 +51,15 @@ router.get('/weather/:city', async (req, res) => {
 
         const weather = response.data.current;
         const description = weather.condition.text;
+        const tempC = weather.temp_c;
         const emojiText = getWeatherEmoji(description);
 
-        res.send(`Das Wetter in ${req.params.city} ist aktuell: ${emojiText}`);
+        res.send(`Das Wetter in ${displayCity} ist aktuell: ${emojiText} 🌡️ ${tempC}°C`);
     } catch (error) {
         if (error.name === 'AbortError') {
-            res.send(`⏳ Die Wetteranfrage für ${req.params.city} hat zu lange gedauert. Bitte versuche es später erneut.`);
+            res.send(`⏳ Oh nein! Die Anfrage für "${displayCity}" hat zu lange gedauert... Versuch’s bitte später nochmal 💫`);
         } else {
-            res.send(`⚠️ Fehler beim Abrufen des Wetters für ${req.params.city}. Bitte überprüfe die Stadt.`);
+            res.send(`🤔 Hm... Irgendwas stimmt hier nicht. Bist du sicher, dass "${displayCity}" ein echter Ort ist? 🌍`);
         }
     }
 });
