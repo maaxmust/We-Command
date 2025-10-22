@@ -1,0 +1,58 @@
+const express = require('express');
+const axios = require('axios');
+const router = express.Router();
+
+const apiKey = '9f2a7dab0d2248f89aa23315252802'; // Dein Key direkt hier
+
+// Funktion für passende Wetter-Emojis
+function getWeatherEmoji(description) {
+    const text = description.toLowerCase();
+    if (text.includes('klar') || text.includes('sonnig')) return '☀️ Klarer Himmel';
+    if (text.includes('leicht bewölkt')) return '🌤️ Leicht bewölkt';
+    if (text.includes('bewölkt')) return '🌥️ Bewölkt';
+    if (text.includes('stark bewölkt')) return '☁️ Stark bewölkt';
+    if (text.includes('regen') && !text.includes('gewitter')) return '🌧️ Regen';
+    if (text.includes('nieselregen')) return '🌦️ Nieselregen';
+    if (text.includes('schnee')) return '❄️ Schnee';
+    if (text.includes('neuschnee')) return '❄️ Neuschnee';
+    if (text.includes('schneeregen')) return '🌨️ Schneeregen';
+    if (text.includes('graupel')) return '🌨️ Graupel';
+    if (text.includes('hagel')) return '🌨️ Hagel';
+    if (text.includes('nebel') || text.includes('dunst')) return '🌫️ Nebel';
+    if (text.includes('wind')) return '🌬️ Windig';
+    if (text.includes('sturm') || text.includes('orkan')) return '🌪️ Sturm';
+    if (text.includes('gewitter') || text.includes('blitz')) return '⛈️ Gewitter';
+    if (text.includes('regenbogen')) return '🌈 Regenbogen';
+    return '🌈 Unbekanntes Wetter';
+}
+
+// Wetter-Route
+router.get('/weather/:city', async (req, res) => {
+    const city = encodeURIComponent(req.params.city); // Umlaute/Sonderzeichen sichern
+
+    try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+
+        const response = await axios.get(
+            `http://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${city}&lang=de`,
+            { signal: controller.signal }
+        );
+
+        clearTimeout(timeout);
+
+        const weather = response.data.current;
+        const description = weather.condition.text;
+        const emojiText = getWeatherEmoji(description);
+
+        res.send(`Das Wetter in ${req.params.city} ist aktuell: ${emojiText}`);
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            res.send(`⏳ Die Wetteranfrage für ${req.params.city} hat zu lange gedauert. Bitte versuche es später erneut.`);
+        } else {
+            res.send(`⚠️ Fehler beim Abrufen des Wetters für ${req.params.city}. Bitte überprüfe die Stadt.`);
+        }
+    }
+});
+
+module.exports = router;
